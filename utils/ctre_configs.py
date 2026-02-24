@@ -1,7 +1,7 @@
 from phoenix6.configs import CANcoderConfiguration
 from phoenix6.signals import SensorDirectionValue
 
-from consts import Constants
+from consts.consts import Constants
 
 
 class CTREConfigs:

@@ -1,10 +1,8 @@
-from magicbot import StateMachine, state, timed_state
+from magicbot import StateMachine, state
 from components.swerve import Swerve
 from wpimath.geometry import Translation2d
 from pathplannerlib.path import PathPlannerTrajectory
 from pathplannerlib.controller import PPHolonomicDriveController
-from wpilib import DriverStation
-from datetime import datetime
 from wpimath.kinematics import ChassisSpeeds
 
 
@@ -18,7 +16,9 @@ class HolonomicFollower(StateMachine):
         self.swerve.drive(Translation2d(0, 0), 0, False)
 
     def prepare_dish(
-        self, trajectory: PathPlannerTrajectory, controller: PPHolonomicDriveController
+        self,
+        trajectory: PathPlannerTrajectory,
+        controller: PPHolonomicDriveController
     ):
         self.trajectory = trajectory
         self.controller = controller
@@ -40,19 +40,15 @@ class HolonomicFollower(StateMachine):
         #                        exception=self.trajectory.getTotalTimeSeconds(), args="state time")
         # logger.log_to_elk(severity="INFO", component="Holonomic_followerCURRPOS", data=self.swerve.get_pose(),
         #                   exception="meow", args="EstimatedPos")
-        target = self.controller.calculateRobotRelativeSpeeds(
-            self.swerve.get_pose(), target_pose
-        )
+        target = self.controller.calculateRobotRelativeSpeeds(self.swerve.get_pose(), target_pose)
         self.swerve.drive(Translation2d(target.vx, target.vy), target.omega, False)
 
-        if state_tm > self.trajectory.getTotalTimeSeconds() + 1:
+        if state_tm > self.trajectory.getTotalTimeSeconds() + 0.3:
             self.next_state_now("finished")
 
     @state(must_finish=True)
     def finished(self):
         self.swerve.drive(Translation2d(0, 0), 0, True)
         self.has_finished = True
-        print(
-            f"Time={self.trajectory.getTotalTimeSeconds()}, FinishedDrivePath={self.has_finished}"
-        )
+        print(f"Time={self.trajectory.getTotalTimeSeconds()}, FinishedDrivePath={self.has_finished}")
         self.done()

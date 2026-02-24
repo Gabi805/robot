@@ -9,10 +9,12 @@ from utils.cancoder_util import CANCoderUtil, CCUsage
 from utils.swerve_module_consts import SwerveModuleConstants
 from utils.onboard_module_state import OnboardModuleState
 from utils.ctre_configs import CTREConfigs
-from consts import Constants
+from consts.consts import Constants
+from rev import ResetMode
+from rev import PersistMode
+
 
 class SwerveModule:
-
     def __init__(self, module_number: int, module_consts: SwerveModuleConstants):
         self.module_number = module_number
         self.angle_offset = module_consts.angleOffset
@@ -48,18 +50,13 @@ class SwerveModule:
         self.config_angle_motor()
         self.config_drive_motor()
 
-    def set_desired_state(
-        self,
-        desired_state: SwerveModuleState,
-        is_open_loop: bool,
-        override: bool = False,
-    ):
-        desiredState = OnboardModuleState.optimize(
+    def set_desired_state(self, desired_state: SwerveModuleState, is_open_loop: bool, override: bool = False):
+        desired_state = OnboardModuleState.optimize(
             desired_state, self.get_state().angle
         )
 
-        self.set_angle(desiredState, override)
-        self.set_speed(desiredState, is_open_loop)
+        self.set_angle(desired_state, override)
+        self.set_speed(desired_state, is_open_loop)
 
     def reset_to_absolute(self):
         absolute_position = (
@@ -74,8 +71,8 @@ class SwerveModule:
         self.integrated_angle_encoder.setPosition(desired_state.angle.degrees())
 
     def config_angle_encoder(self):
-        canCoder_configure = configs.CANcoderConfiguration()
-        self.angle_encoder.configurator.apply(canCoder_configure)
+        can_coder_configure = configs.CANcoderConfiguration()
+        self.angle_encoder.configurator.apply(can_coder_configure)
         CANCoderUtil.set_cancoder_bus_usage(self.angle_encoder, CCUsage.kMinimal)
         self.angle_encoder.configurator.apply(CTREConfigs.swerveCanCoderConfig)
 
@@ -101,8 +98,8 @@ class SwerveModule:
         self.angle_motor_config.voltageCompensation(Constants.Swerve.voltageComp)
         self.angle_motor.configure(
             self.angle_motor_config,
-            SparkBase.ResetMode.kResetSafeParameters,
-            SparkBase.PersistMode.kPersistParameters,
+            ResetMode.kResetSafeParameters,
+            PersistMode.kPersistParameters,
         )
         self.reset_to_absolute()
 
@@ -130,8 +127,8 @@ class SwerveModule:
         self.drive_motor_config.voltageCompensation(Constants.Swerve.voltageComp)
         self.drive_motor.configure(
             self.drive_motor_config,
-            SparkBase.ResetMode.kResetSafeParameters,
-            SparkBase.PersistMode.kPersistParameters,
+            ResetMode.kResetSafeParameters,
+            PersistMode.kPersistParameters,
         )
 
     def set_speed(self, desired_state: SwerveModuleState, is_open_loop: bool):

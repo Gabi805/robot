@@ -1,15 +1,18 @@
+from ntcore import NetworkTableInstance
 from phoenix6.hardware import Pigeon2
 from wpimath.geometry import Pose2d, Rotation2d, Translation2d
 from wpimath.kinematics import ChassisSpeeds, SwerveDrive4Kinematics, SwerveModuleState
 from wpilib import SmartDashboard
 from wpilib import Field2d
-from consts import Constants
+from consts.consts import Constants
+from components.swerve_module import SwerveModule
 from wpimath.controller import PIDController
 from wpilib import Timer
 from wpimath.estimator import SwerveDrive4PoseEstimator
 from phoenix6 import configs
+from wpilib import DataLogManager
 import ntcore
-from components.swerve_module import SwerveModule
+
 
 class Swerve:
     module0: SwerveModule
@@ -82,15 +85,12 @@ class Swerve:
 
     def reset_odometry(self, pose: Pose2d):
         self.first_rotation = pose.rotation()
-        self.first_ll = pose
+        self.first_position = pose
         self.module_positions = (
             self.module0.get_position(),
             self.module1.get_position(),
             self.module2.get_position(),
             self.module3.get_position(),
-        )
-        self.odometry.resetPosition(
-            self.get_yaw(), self.module_positions, self.first_ll
         )
 
     def get_states(self):
@@ -100,9 +100,6 @@ class Swerve:
             self.module2.get_state(),
             self.module3.get_state(),
         ]
-
-
-
 
     def set_x(self):
         self.module0.set_desired_state(

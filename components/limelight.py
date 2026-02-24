@@ -1,11 +1,10 @@
-import wpilib
 from components.swerve import Swerve
-from wpilib import Timer
-from wpimath.geometry import Rotation2d, Translation2d, Pose2d, Pose3d
+from wpilib import Timer, DriverStation
+from wpimath.geometry import Rotation2d, Translation2d, Pose2d
 import ntcore
-from wpilib import DriverStation
-from components.limelight_helpers import LimelightHelpers
+from utils.limelight_helpers import LimelightHelpers
 from robotpy_apriltag import AprilTagFieldLayout, AprilTagField
+from consts.consts import Constants
 
 
 class Vision:
@@ -13,93 +12,184 @@ class Vision:
     limelight_helpers: LimelightHelpers
 
     def __init__(self):
-        self.first = True
-        self.limelight = ntcore.NetworkTableInstance.getDefault().getTable("limelight")
-        self.april_tag_field = AprilTagFieldLayout.loadField(
-            AprilTagField.k2025ReefscapeWelded
+        self.initialized_pose = False
+
+        self.limelight_left = ntcore.NetworkTableInstance.getDefault().getTable(
+            Constants.Vision.ll_left_name
         )
-        self.april_tags = AprilTagFieldLayout
+        self.limelight_right = ntcore.NetworkTableInstance.getDefault().getTable(
+            Constants.Vision.ll_right_name
+        )
 
-    def get_limelight_pose(self):
-        pose_data = self.limelight.getEntry("botpose_wpiblue").getDoubleArray(0.0)
-        should_update = self.limelight.getEntry("tv").getDouble(
-            0.0
-        )  # check for target visibility
+        self.april_tag_field = AprilTagFieldLayout.loadField(
+            AprilTagField.k2026RebuiltWelded
+        )
 
-        if should_update == 1.0:
-            return Pose2d(
-                Translation2d(pose_data[0], pose_data[1]),
-                Rotation2d.fromDegrees(pose_data[5]),
-            ), (Timer.getFPGATimestamp() - pose_data[6] / 1000.0)
+    def get_pose_ll_left(self):
+        if not self.initialized_pose:
+            pose_data = self.limelight_left.getEntry("botpose_wpiblue").getDoubleArray(0.0)
+        else:
+            pose_data = self.limelight_left.getEntry("botpose_orb_wpiblue").getDoubleArray(0.0)
+        should_update = self.limelight_left.getEntry("tv").getDouble(0.0)
+        if should_update == 1.0 and type(pose_data) == list:
+            return (
+                Pose2d(
+                    pose_data[0], pose_data[1],
+                    Rotation2d.fromDegrees(pose_data[5])
+                ),
+                Timer.getFPGATimestamp() - pose_data[6] / 1000.0
+            )
         else:
             return None
 
-    def in_range(self, coordinate: Translation2d):
-        return (
-            self.swerve.odometry.getEstimatedPosition()
-            .translation()
-            .distance(coordinate)
-            < 0.4
-        )
-
-    def get_target_area(self):
-        return self.limelight.getEntry("ta").getDouble(0.0)
-
-    def get_dist_from_tag(self):
-        return Pose2d(
-            self.limelight.getEntry("tx").getDouble(0.0),
-            self.limelight.getEntry("ty").getDouble(0.0),
-        )
-
-    def get_tag_pose(self):
-        return self.limelight.getEntry("botpose_targetspace").getDoubleArray(0.0)
-    def get_pose3d(self):
-      if DriverStation.getAlliance() == DriverStation.Alliance.kRed:
-          return LimelightHelpers.to_Pose3D(self.limelight_helpers.get_botpose_wpired("limelight"))
-      else:
-            return LimelightHelpers.to_Pose3D(self.limelight_helpers.get_botpose_wpiblue("limelight"))
-
-    def get_pose2d(self):
-        if DriverStation.getAlliance() == DriverStation.Alliance.kRed:
-            return LimelightHelpers.to_Pose2D(self.limelight_helpers.get_botpose_wpired("limelight"))
+    def get_pose_ll_right(self):
+        if not self.initialized_pose:
+            pose_data = self.limelight_right.getEntry("botpose_wpiblue").getDoubleArray(0.0)
         else:
-            return LimelightHelpers.to_Pose2D(self.limelight_helpers.get_botpose_wpiblue("limelight"))
+            pose_data = self.limelight_right.getEntry("botpose_orb_wpiblue").getDoubleArray(0.0)
 
+        should_update = self.limelight_right.getEntry("tv").getDouble(0.0)
 
-    def get_tag_id(self):
-        tag_id = self.limelight.getEntry("tid").getDouble(0.0)
-        if tag_id != -1:
+        if should_update == 1.0 and type(pose_data) == list:
+            return (
+                Pose2d(
+                    Translation2d(pose_data[0], pose_data[1]),
+                    Rotation2d.fromDegrees(pose_data[5])
+                ),
+                Timer.getFPGATimestamp() - pose_data[6] / 1000.0
+            )
+        else:
+            return None
+
+    def mt2_ll_left(self):
+        if self.initialized_pose:
+            self.limelight_left.getEntry("robot_orientation_set").setDoubleArray([self.swerve.get_yaw().degrees(), 0.0, 0.0, 0.0, 0.0, 0.0])
+
+    def mt2_ll_right(self):
+        if self.initialized_pose:
+            self.limelight_right.getEntry("robot_orientation_set").setDoubleArray([self.swerve.get_yaw().degrees(), 0.0, 0.0, 0.0, 0.0, 0.0])
+
+    def get_target_area_ll_left(self):
+        return self.limelight_left.getEntry("ta").getDouble(0.0)
+
+    def get_target_area_ll_right(self):
+        return self.limelight_right.getEntry("ta").getDouble(0.0)
+
+    def get_tag_id_ll_left(self):
+        tag_id = self.limelight_left.getEntry("tid").getDouble(0.0)
+
+        if tag_id > 0:
             return int(tag_id)
 
-        return 0
+        return -1
 
-    def get_tag_Pose(self):
-        return self.april_tag_field.getTagPose(self.get_tag_id())
+    def get_tag_id_ll_right(self):
+        tag_id = self.limelight_right.getEntry("tid").getDouble(0.0)
+
+        if tag_id > 0:
+            return int(tag_id)
+
+        return -1
+
+    def get_dist_from_tag_ll_left(self):
+        current = self.swerve.get_pose()
+        id = self.get_tag_id_ll_left()
+        if id > 0:
+            tag = self.april_tag_field.getTagPose(id).toPose2d()
+            x = abs(tag.X() - current.X())
+            y = abs(tag.Y() - current.Y())
+            z = Rotation2d(abs(tag.rotation().radians() - current.rotation().radians()))
+            return Pose2d(
+                x, y, z
+            )
+        return None
+
+    def get_dist_from_tag_ll_right(self):
+        current = self.swerve.get_pose()
+        id = self.get_tag_id_ll_right()
+        if id > 0:
+            tag = self.april_tag_field.getTagPose(id).toPose2d()
+            x = abs(tag.X() - current.X())
+            y = abs(tag.Y() - current.Y())
+            z = Rotation2d(abs(tag.rotation().radians() - current.rotation().radians()))
+            return Pose2d(
+                x, y, z
+            )
+        return None
+
+    def get_tag_pose_ll_left(self):
+        return self.april_tag_field.getTagPose(self.get_tag_id_ll_right())
+
+    def get_tag_pose_ll_right(self):
+        return self.april_tag_field.getTagPose(self.get_tag_id_ll_right())
 
     def nearest_tag(self):
         tag_poses = [tag.pose.toPose2d() for tag in self.april_tag_field.getTags()]
         nearest_tag_pose = self.swerve.get_pose().nearest(tag_poses)
         return nearest_tag_pose
 
+    def use_std_dev_ll_right(self):
+        dist = self.get_dist_from_tag_ll_right()
+        if dist is not None:
+            (
+                pow(dist.X(), 2) * Constants.Vision.std_dev_right,
+                pow(dist.Y(), 2) * Constants.Vision.std_dev_right,
+                9999999)
+        return 9999999, 9999999, 9999999
+
+    def use_std_dev_ll_left(self):
+        dist = self.get_dist_from_tag_ll_left()
+        if dist is not None:
+            return (
+                pow(dist.X(), 2) * Constants.Vision.std_dev_left,
+                pow(dist.Y(), 2) * Constants.Vision.std_dev_left,
+                9999999)
+        return 9999999, 9999999, 9999999
+
+    def add_vision_left(self, ll_left: tuple[Pose2d, float]):
+        if ll_left is not None and self.get_target_area_ll_left() > 0:
+            self.use_std_dev_ll_left()
+            self.swerve.odometry.addVisionMeasurement(
+                ll_left[0],
+                ll_left[1],
+                self.use_std_dev_ll_left())
+
+    def add_vision_right(self, ll_right: tuple[Pose2d, float]):
+        if ll_right is not None and self.get_target_area_ll_right() > 0:
+            self.swerve.odometry.addVisionMeasurement(
+                ll_right[0],
+                ll_right[1],
+                self.use_std_dev_ll_right())
+
+    def reset_odometry(self, init: tuple[Pose2d, float]):
+        if init is not None:
+            self.swerve.reset_odometry(init[0])
+            if DriverStation.getAlliance() == DriverStation.Alliance.kRed:
+                self.swerve.gyro.set_yaw(
+                    init[0].rotation().degrees() + 180)
+            else:
+                self.swerve.gyro.set_yaw(
+                    init[0].rotation().degrees()
+                )
+            self.limelight_left.getEntry("imumode_set").setDouble(1)
+            self.limelight_left.getEntry("robot_orientation_set").setDoubleArray([self.swerve.get_yaw().degrees(), 0.0, 0.0, 0.0, 0.0, 0.0])
+            self.limelight_left.getEntry("imumode_set").setDouble(4)
+
+            self.limelight_right.getEntry("imumode_set").setDouble(1)
+            self.limelight_right.getEntry("robot_orientation_set").setDoubleArray([self.swerve.get_yaw().degrees(), 0.0, 0.0, 0.0, 0.0, 0.0])
+            self.limelight_right.getEntry("imumode_set").setDouble(4)
+
+            self.initialized_pose = True
 
     def execute(self):
-        ll_pose = self.get_limelight_pose()
-        try:
-            if ll_pose is not None and self.get_target_area() > 0.3:
-                if self.first:
-                    self.swerve.reset_odometry(ll_pose[0])
-                    if DriverStation.getAlliance() == DriverStation.Alliance.kRed:
-                        self.swerve.gyro.set_yaw(
-                            (
-                                ll_pose[0].rotation() + Rotation2d.fromDegrees(180)
-                            ).degrees()
-                        )
-                    else:
-                        self.swerve.gyro.set_yaw((ll_pose[0].rotation()).degrees())
-                    self.first = False
-                elif self.in_range(ll_pose[0].translation()):
-                    self.swerve.odometry.addVisionMeasurement(
-                        ll_pose[0], timestamp=ll_pose[1]
-                    )
-        except Exception:
-            pass
+        ll_left = self.get_pose_ll_left()
+        ll_right = self.get_pose_ll_right()
+        init = ll_left
+
+        if self.initialized_pose:
+            self.mt2_ll_left()
+            self.mt2_ll_right()
+            self.add_vision_left(ll_left)
+            self.add_vision_right(ll_right)
+        else:
+            self.reset_odometry(init)

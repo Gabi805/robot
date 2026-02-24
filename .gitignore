@@ -1,4 +1,60 @@
-# Created by venv; see https://docs.python.org/3/library/venv.html
-.venv
+### macOS ###
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon\r
+._*
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+.AppleDB
+.AppleDesktop
+Network\ Trash\ Folder
+Temporary\ Items
+.apdisk
+.icloud
+
+### Windows ###
+Thumbs.db
+Thumbs.dbencryptable
+ehthumbs.db
+ehthumbs_vista.db
+.stackdump
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+### Python ###
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+### Virtual Environments ###
+.venv/
+venv/
+env/
+bin/
+include/
+lib/
+lib64/
+local/
+scripts/
+pyvenv.cfg
+pip-selfcheck.json
+
+### IDE ###
+*.iml
+
+### Data Formats ###
 *.json
-pyproject.toml
+*.toml
+*.xml
+
+### Logs ###
+*.log
